@@ -75,14 +75,15 @@ main{position:absolute;left:0;right:0;top:128px;bottom:64px}
 .trade{font-size:15px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:6px;border:1px solid #3a414b;color:#cfd5dc}
 .note{font-size:18px;line-height:1.3;color:#d9dde2;background:rgba(255,197,61,.07);border-left:3px solid var(--warn);padding:7px 10px;border-radius:4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 
-/* week-view cards: name gets full width, paid mark sits beside the job # */
-.week .card{flex:none;padding:12px 14px;gap:7px;border-left-width:5px}
-.week .card .top{display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:2px;column-gap:10px}
-.week .card .nm{display:contents}
-.week .card .job{grid-column:1/-1;font-size:27px}
-.week .card .num{grid-column:1;grid-row:2;font-size:15px;margin:0}
-.week .card .paid{grid-column:2;grid-row:2;width:40px;height:40px;border-radius:9px}
-.week .row{font-size:16px;gap:8px} .week .row svg{width:17px;height:17px}
+/* week-view cards: compact layout so notes fit */
+.meta{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.week .card{flex:none;padding:11px 14px;gap:7px;border-left-width:5px}
+.week .card .top{align-items:center;gap:10px}
+.week .card .nm{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.week .card .job{font-size:27px}
+.week .card .num{font-size:15px;margin:0}
+.week .card .paid{width:38px;height:38px;border-radius:9px}
+.week .row{font-size:16px;gap:7px} .week .row svg{width:17px;height:17px}
 .week .pm{font-size:16px;padding:3px 9px 3px 6px}
 .week .trade{font-size:12px;padding:2px 7px}
 .week .note{font-size:15px;padding:5px 8px}
@@ -95,9 +96,11 @@ main{position:absolute;left:0;right:0;top:128px;bottom:64px}
 .compact .pm{font-size:15px;padding:3px 9px 3px 6px}
 .compact .trade{font-size:12px;padding:2px 7px}
 .compact .note{font-size:15px;-webkit-line-clamp:1;padding:4px 8px}
-.tight .card .note,.tight .card .trades,.tight .card .row.del{display:none}
-.tighter .card .pms,.tighter .card .row{display:none}
-.tighter .card .job{-webkit-line-clamp:1}
+.tight .card .row.del{display:none}
+.tighter .card .trades{display:none}
+.tighter .card .note{-webkit-line-clamp:1}
+.tightest .card .note{display:none}
+.tightest .card .job{-webkit-line-clamp:1}
 
 /* ---------- today slide ---------- */
 .todaylayout{display:grid;grid-template-columns:1fr 520px;gap:36px;height:100%}
@@ -375,8 +378,7 @@ function card(j, today, opts={}){
   const bld = opts.showBuild ? `<div class="row">${I.hammer}<span>Build <b>${rel(j.build,today)}</b></span></div>` : "";
   return `<div class="card" style="--c:${c}">
     <div class="top"><div class="nm"><div class="job">${esc(j.job)}</div><div class="num">#${esc(j.num||"—")}</div></div>${paid(j)}</div>
-    <div class="pms">${j.pms.map(pmChip).join("")}</div>
-    ${j.crew?`<div class="row">${I.crew}<b>${esc(j.crew)}</b></div>`:""}
+    <div class="meta"><div class="pms">${j.pms.map(pmChip).join("")}</div>${j.crew?`<div class="row crew">${I.crew}<b>${esc(j.crew)}</b></div>`:""}</div>
     ${bld}${opts.hideDelivery?"":del}
     ${j.trades.length?`<div class="trades">${j.trades.map(t=>`<span class="trade">${esc(t)}</span>`).join("")}</div>`:""}
     ${j.notes?`<div class="note">${esc(j.notes)}</div>`:""}
@@ -493,7 +495,7 @@ function render(keepIndex=true){
 function fitWeeks(){
   document.querySelectorAll(".week .day").forEach(d => {
     const c = d.querySelector(".cards"), over = () => c.scrollHeight > c.clientHeight + 1;
-    for (const cls of ["compact","tight","tighter"]) { if (!over()) break; d.classList.add(cls); }
+    for (const cls of ["compact","tight","tighter","tightest"]) { if (!over()) break; d.classList.add(cls); }
   });
 }
 function show(i, resume){

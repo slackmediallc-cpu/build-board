@@ -168,6 +168,11 @@ main{position:absolute;left:0;right:0;top:128px;bottom:64px}
 .allclear{flex:1;display:grid;place-items:center;text-align:center;color:var(--good);font-family:var(--cond);font-size:44px;font-weight:700;text-transform:uppercase}
 .allclear small{display:block;color:var(--muted);font-family:var(--sans);font-size:20px;font-weight:500;text-transform:none;margin-top:8px}
 
+/* needs scheduling */
+.when.urgent{color:var(--bad)}
+.row.crew.tbd b{color:var(--warn)} .row.crew.tbd svg{color:var(--warn)}
+.two.dense .li{padding:7px 0} .two.dense .li .k .a{font-size:24px} .two.dense .li .k .b{font-size:16px} .two.dense .when{font-size:20px}
+.two.dense2 .li{padding:4px 0} .two.dense2 .li .k .a{font-size:20px} .two.dense2 .li .k .b{font-size:14px} .two.dense2 .li .paid{width:30px;height:30px}
 /* ---------- weather ---------- */
 .wx{display:grid;grid-template-columns:repeat(7,1fr);gap:16px;height:100%}
 .wxd{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 18px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
@@ -216,7 +221,7 @@ const CONFIG = {
   HOT_F: 108, WIND_MPH: 25, RAIN_PCT: 40,                         // weather warning thresholds
 
   // Seconds each slide stays up. Set to 0 to turn a slide off.
-  SLIDES: { today: 20, thisWeek: 25, nextWeeks: 20, headsUp: 15, weather: 15 },
+  SLIDES: { today: 20, needsScheduling: 15, thisWeek: 25, nextWeeks: 20, headsUp: 15, weather: 15 },
 
   // PM colors. Names must match the sheet. Anyone not listed still gets a color automatically.
   PMS: {
@@ -310,7 +315,7 @@ function rowsToJobs(rows){
     return { build: parseDate(g(r,"build")), delivery: parseDate(g(r,"delivery")), job: g(r,"job"), num: g(r,"num"),
       pms, crew: g(r,"crew"), trades: g(r,"trades").split(/[,;\/]+/).map(s=>s.trim()).filter(Boolean),
       notes: g(r,"notes"), paid: ["y","yes","true","x","✓","✔","1","paid"].includes(p) };
-  }).filter(j => j.job && j.build);
+  }).filter(j => j.job);
 }
 
 /* ---------- demo data (used when no sheet URL is set) ---------- */
@@ -337,18 +342,20 @@ function demoJobs(){
 }
 
 /* ---------- data loading ---------- */
-let JOBS = [], lastOK = null, mode = "demo";
+let ALL = [], JOBS = [], lastOK = null, mode = "demo";
+// a job is "scheduled" only when it has BOTH a build date and a crew; anything else goes to Needs Scheduling
+const setJobs = arr => { ALL = arr; JOBS = arr.filter(j => j.build && j.crew); };
 async function load(){
-  if (!CONFIG.SHEET_CSV_URL){ JOBS = demoJobs(); mode="demo"; lastOK = new Date(); return; }
+  if (!CONFIG.SHEET_CSV_URL){ setJobs(demoJobs()); mode="demo"; lastOK = new Date(); return; }
   try {
     const r = await fetch(CONFIG.SHEET_CSV_URL + (CONFIG.SHEET_CSV_URL.includes("?")?"&":"?") + "t=" + Date.now(), {cache:"no-store"});
     if (!r.ok) throw new Error(r.status);
     const txt = await r.text();
-    JOBS = rowsToJobs(parseCSV(txt)); mode="live"; lastOK = new Date();
+    setJobs(rowsToJobs(parseCSV(txt))); mode="live"; lastOK = new Date();
     try { localStorage.setItem("bb-cache", txt); localStorage.setItem("bb-cache-t", lastOK.toISOString()); } catch(e){}
   } catch(e){
     mode = "stale";
-    if (!JOBS.length){ try { const c = localStorage.getItem("bb-cache"); if (c){ JOBS = rowsToJobs(parseCSV(c)); lastOK = new Date(localStorage.getItem("bb-cache-t")); } } catch(_){} }
+    if (!JOBS.length){ try { const c = localStorage.getItem("bb-cache"); if (c){ setJobs(rowsToJobs(parseCSV(c))); lastOK = new Date(localStorage.getItem("bb-cache-t")); } } catch(_){} }
   }
 }
 function setStatus(){
@@ -387,16 +394,17 @@ function card(j, today, opts={}){
   const bld = opts.showBuild ? `<div class="row">${I.hammer}<span>Build <b>${rel(j.build,today)}</b></span></div>` : "";
   return `<div class="card" style="--c:${c}">
     <div class="top"><div class="nm"><div class="job">${esc(j.job)}</div><div class="num">#${esc(j.num||"—")}</div></div>${paid(j)}</div>
-    <div class="meta"><div class="pms">${j.pms.map(pmChip).join("")}</div>${j.crew?`<div class="row crew">${I.crew}<b>${esc(j.crew)}</b></div>`:""}${j.trades.length?`<div class="trades">${j.trades.map(t=>`<span class="trade">${esc(t)}</span>`).join("")}</div>`:""}</div>
+    <div class="meta"><div class="pms">${j.pms.map(pmChip).join("")}</div>${j.crew?`<div class="row crew">${I.crew}<b>${esc(j.crew)}</b></div>`:`<div class="row crew tbd">${I.crew}<b>Crew TBD</b></div>`}${j.trades.length?`<div class="trades">${j.trades.map(t=>`<span class="trade">${esc(t)}</span>`).join("")}</div>`:""}</div>
     ${bld}${opts.hideDelivery?"":del}
     ${j.notes?`<div class="note">${esc(j.notes)}</div>`:""}
   </div>`;
 }
 
 /* ---------- slide builders ---------- */
+const buildTxt = (j,today) => j.build ? `Build ${rel(j.build,today)}` : `<span style="color:var(--warn)">No build date</span>`;
 function slideToday(today){
   const builds = JOBS.filter(j => sameDay(j.build,today));
-  const dels = JOBS.filter(j => sameDay(j.delivery,today)).sort((a,b)=>a.build-b.build);
+  const dels = ALL.filter(j => sameDay(j.delivery,today)).sort((a,b)=>(a.build||9e15)-(b.build||9e15));
   // next working day with builds
   let nd = addDays(today,1), guard=0; while (!JOBS.some(j=>sameDay(j.build,nd)) && guard++<14) nd = addDays(nd,1);
   const next = JOBS.filter(j => sameDay(j.build,nd));
@@ -412,7 +420,7 @@ function slideToday(today){
     : arr.map(fn).join("");
   return { key:"today", title:`Today <span>· ${DOWL[today.getDay()]} ${MON[today.getMonth()]} ${today.getDate()}</span>`, eyebrow:"Build Board",
     html:`<div class="todaylayout"><div style="min-height:0">${main}</div><div class="side">
-      <div class="panel pdel" style="flex:${Math.max(2,dels.length)} 1 0"><h3>Deliveries today <em>${dels.length}</em></h3>${list(dels, j=>li(j,`Build ${rel(j.build,today)} · ${j.pms.map(short).join(" / ")}`), "No deliveries today")}</div>
+      <div class="panel pdel" style="flex:${Math.max(2,dels.length)} 1 0"><h3>Deliveries today <em>${dels.length}</em></h3>${list(dels, j=>li(j,`${buildTxt(j,today)} · ${j.pms.map(short).join(" / ")}`), "No deliveries today")}</div>
       <div class="panel pnext" style="flex:${Math.max(2,next.length)} 1 0"><h3>${rel(nd,today)==="Tomorrow"?"Building tomorrow":"Next builds · "+DOW[nd.getDay()]+" "+md(nd)} <em>${next.length}</em></h3>${list(next, j=>li(j,`${esc(j.crew||"Crew TBD")} · ${j.pms.map(short).join(" / ")}`), "Nothing scheduled")}</div>
     </div></div>` };
 }
@@ -445,17 +453,30 @@ function slideWeek(weekStart, today, label){
     </div><div class="week ${dens}">${cols}</div></div>` };
 }
 
+function slideNeeds(today){
+  const noDate = ALL.filter(j => !j.build).sort((a,b)=>(a.delivery||9e15)-(b.delivery||9e15));
+  const noCrew = ALL.filter(j => j.build && !j.crew).sort((a,b)=>a.build-b.build);
+  if (!noDate.length && !noCrew.length) return null;
+  const pmTxt = j => j.pms.length ? j.pms.map(short).join(" / ") : "No PM";
+  const tag = (t,red) => `<div class="when ${red?"urgent":"soon"}">${t}</div>`;
+  const rowA = j => `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">#${esc(j.num||"—")} · ${esc(pmTxt(j))}${j.crew?` · ${esc(j.crew)}`:""}${j.delivery?` · Delivery ${rel(j.delivery,today)}`:""}${j.notes?` · ${esc(j.notes)}`:""}</div></div>${tag("No date", j.delivery && j.delivery<=addDays(today,3))}</div>`;
+  const rowB = j => { const n=Math.round((j.build-today)/DAY); return `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">#${esc(j.num||"—")} · ${esc(pmTxt(j))}${j.delivery?` · Delivery ${rel(j.delivery,today)}`:""}</div></div><div class="when ${n<=2?"urgent":"soon"}">${rel(j.build,today)}<small>No crew yet</small></div></div>`; };
+  const panel = (h, arr, fn, empty) => `<div class="panel"><h3>${h} <em>${arr.length}</em></h3>${arr.length?arr.map(fn).join(""):`<div class="allclear">${empty}</div>`}</div>`;
+  return { key:"needs", eyebrow:"Needs Scheduling", title:`Needs Scheduling <span>· ${noDate.length+noCrew.length} job${noDate.length+noCrew.length===1?"":"s"}</span>`,
+    html:`<div class="two needs">${panel("No build date", noDate, rowA, "All dated")}${panel("Dated · no crew", noCrew, rowB, "All crewed")}</div>` };
+}
+
 function slideHeads(today){
   const end = addDays(monday(today), 7*CONFIG.WEEKS_AHEAD);
   const unpaid = JOBS.filter(j=>!j.paid && j.build>=today && j.build<end).sort((a,b)=>a.build-b.build);
-  const dels = JOBS.filter(j=>j.delivery && j.delivery>today && j.delivery<=addDays(today,3)).sort((a,b)=>a.delivery-b.delivery);
+  const dels = ALL.filter(j=>j.delivery && j.delivery>today && j.delivery<=addDays(today,3)).sort((a,b)=>a.delivery-b.delivery);
   const when = (d, soon) => `<div class="when ${soon?"soon":""}">${rel(d,today)}<small>${DOW[d.getDay()]} ${md(d)}</small></div>`;
   const li = (j, sub, d) => `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">${sub}</div></div>${when(d, d<=addDays(today,2))}</div>`;
   const maxRows = 8;
   return { key:"heads", eyebrow:"Heads Up", title:`Needs attention`,
     html:`<div class="two">
       <div class="panel"><h3>Money not collected <em>${unpaid.length}</em></h3>${unpaid.length?unpaid.slice(0,maxRows).map(j=>li(j,`#${esc(j.num)} · ${j.pms.map(short).join(" / ")}`,j.build)).join("")+(unpaid.length>maxRows?`<div class="li"><div class="k"><div class="b">+ ${unpaid.length-maxRows} more</div></div></div>`:""):`<div class="allclear">All collected<small>Every upcoming build is paid</small></div>`}</div>
-      <div class="panel"><h3>Deliveries · next 3 days <em>${dels.length}</em></h3>${dels.length?dels.slice(0,maxRows).map(j=>li(j,`Build ${rel(j.build,today)} · ${esc(j.crew||"Crew TBD")} · ${j.pms.map(short).join(" / ")}`,j.delivery)).join(""):`<div class="allclear" style="color:var(--muted)">No deliveries<small>Nothing arriving in the next 3 days</small></div>`}</div>
+      <div class="panel"><h3>Deliveries · next 3 days <em>${dels.length}</em></h3>${dels.length?dels.slice(0,maxRows).map(j=>li(j,`${buildTxt(j,today)} · ${esc(j.crew||"Crew TBD")} · ${j.pms.map(short).join(" / ")}`,j.delivery)).join(""):`<div class="allclear" style="color:var(--muted)">No deliveries<small>Nothing arriving in the next 3 days</small></div>`}</div>
     </div>` };
 }
 
@@ -483,6 +504,7 @@ let order = [], cur = -1, timer = null;
 function buildSlides(){
   const today = startOfDay(new Date()); const S = CONFIG.SLIDES; const list = [];
   if (S.today) list.push({...slideToday(today), secs:S.today, label:"Today"});
+  if (S.needsScheduling){ const n = slideNeeds(today); if (n) list.push({...n, secs:S.needsScheduling, label:"Needs Scheduling"}); }
   if (S.thisWeek) list.push({...slideWeek(monday(today), today, "This Week"), secs:S.thisWeek, label:"This Week"});
   if (S.nextWeeks) for (let w=1; w<CONFIG.WEEKS_AHEAD; w++){
     const ws = addDays(monday(today), 7*w); const lbl = w===1?"Next Week":`In ${w} Weeks`;
@@ -496,11 +518,17 @@ function render(keepIndex=true){
   order = buildSlides();
   $("#slides").innerHTML = order.map((s,i)=>`<section class="slide" data-i="${i}">${s.html}</section>`).join("");
   $("#dots").innerHTML = order.map((s,i)=>`<div class="dot" data-i="${i}">${s.label}<div class="bar"></div></div>`).join("");
-  fitWeeks(); fitSide();
+  fitWeeks(); fitSide(); fitTwo();
   let i = keepIndex ? order.findIndex(s=>s.label===prevKey) : 0; if (i<0) i=0;
   show(i, true);
 }
 // Today's side lists: shrink rows, then give deliveries the whole column if needed
+function fitTwo(){
+  document.querySelectorAll(".two.needs").forEach(t=>{
+    const over=()=>[...t.querySelectorAll(".panel")].some(p=>p.scrollHeight>p.clientHeight+1);
+    for (const cls of ["dense","dense2"]) { if(!over()) break; t.classList.add(cls); }
+  });
+}
 function fitSide(){
   const side=document.querySelector(".side"); if(!side) return;
   const over=()=>[...side.querySelectorAll(".panel")].some(p=>p.offsetParent && p.scrollHeight>p.clientHeight+1);
@@ -542,8 +570,8 @@ setInterval(tick, 1000); tick();
 let lastDay = startOfDay(new Date()).getTime();
 (async function boot(){
   await Promise.all([load(), loadWeather()]); setStatus(); render(false);
-  let sig = JSON.stringify(JOBS);
-  setInterval(async()=>{ await load(); setStatus(); const s = JSON.stringify(JOBS); if (s!==sig){ sig=s; render(true); } }, CONFIG.REFRESH_SECONDS*1000);
+  let sig = JSON.stringify(ALL);
+  setInterval(async()=>{ await load(); setStatus(); const s = JSON.stringify(ALL); if (s!==sig){ sig=s; render(true); } }, CONFIG.REFRESH_SECONDS*1000);
   setInterval(async()=>{ await loadWeather(); }, 30*60*1000);
   setInterval(()=>{ const d = startOfDay(new Date()).getTime(); if (d!==lastDay){ lastDay=d; render(false); } }, 60*1000);
   setTimeout(()=>location.reload(), 6*3600*1000); // full refresh every 6h keeps the TV healthy

@@ -97,9 +97,8 @@ main{position:absolute;left:0;right:0;top:128px;bottom:64px}
 .compact .trade{font-size:12px;padding:2px 7px}
 .compact .note{font-size:15px;-webkit-line-clamp:1;padding:4px 8px}
 .tight .card .row.del{display:none}
-.tighter .card .trades{display:none}
 .tighter .card .note{-webkit-line-clamp:1}
-.tightest .card .note{display:none}
+.tightest .card .note,.tightest .card .trades{display:none}
 .tightest .card .job{-webkit-line-clamp:1}
 
 /* ---------- today slide ---------- */
@@ -142,7 +141,10 @@ main{position:absolute;left:0;right:0;top:128px;bottom:64px}
 .stat b{font-family:var(--cond);font-size:38px;font-weight:800}
 .stat span{font-size:18px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 .stat.bad b{color:var(--bad)} .stat.good b{color:var(--good)}
-.week{flex:1;display:grid;grid-template-rows:minmax(0,1fr);gap:16px;min-height:0}
+.week{flex:1;display:flex;gap:16px;min-height:0}
+.week .day{flex:1 1 0;min-width:0}
+.week .day.wide{flex:2 1 0}
+.day.wide .cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-content:start}
 .day{display:flex;flex-direction:column;min-height:0;background:rgba(255,255,255,.015);border:1px solid var(--line);border-radius:16px;padding:14px}
 .day.today{border-color:var(--accent);background:rgba(232,116,44,.06);box-shadow:0 0 0 1px var(--accent) inset}
 .day.past{opacity:.38}
@@ -385,9 +387,8 @@ function card(j, today, opts={}){
   const bld = opts.showBuild ? `<div class="row">${I.hammer}<span>Build <b>${rel(j.build,today)}</b></span></div>` : "";
   return `<div class="card" style="--c:${c}">
     <div class="top"><div class="nm"><div class="job">${esc(j.job)}</div><div class="num">#${esc(j.num||"—")}</div></div>${paid(j)}</div>
-    <div class="meta"><div class="pms">${j.pms.map(pmChip).join("")}</div>${j.crew?`<div class="row crew">${I.crew}<b>${esc(j.crew)}</b></div>`:""}</div>
+    <div class="meta"><div class="pms">${j.pms.map(pmChip).join("")}</div>${j.crew?`<div class="row crew">${I.crew}<b>${esc(j.crew)}</b></div>`:""}${j.trades.length?`<div class="trades">${j.trades.map(t=>`<span class="trade">${esc(t)}</span>`).join("")}</div>`:""}</div>
     ${bld}${opts.hideDelivery?"":del}
-    ${j.trades.length?`<div class="trades">${j.trades.map(t=>`<span class="trade">${esc(t)}</span>`).join("")}</div>`:""}
     ${j.notes?`<div class="note">${esc(j.notes)}</div>`:""}
   </div>`;
 }
@@ -423,6 +424,7 @@ function slideWeek(weekStart, today, label){
   const sun = addDays(weekStart,6), hasSun = JOBS.some(j=>sameDay(j.build,sun));
   if (CONFIG.SHOW_SUNDAY===true || (CONFIG.SHOW_SUNDAY==="auto" && hasSun)) days.push(sun);
   const inWeek = JOBS.filter(j => j.build>=weekStart && j.build<addDays(weekStart,7));
+  for (let k=days.length-1; k>=0; k--) if (days[k]<today && !inWeek.some(j=>sameDay(j.build,days[k]))) days.splice(k,1);
   const unpaid = inWeek.filter(j=>!j.paid).length;
   const dels = JOBS.filter(j => j.delivery && j.delivery>=weekStart && j.delivery<addDays(weekStart,7)).length;
   const maxN = Math.max(0,...days.map(d=>inWeek.filter(j=>sameDay(j.build,d)).length));
@@ -433,14 +435,14 @@ function slideWeek(weekStart, today, label){
       <div class="dayh"><div><span class="dn">${DOW[d.getDay()]}</span><span class="dd">${MON[d.getMonth()]} ${d.getDate()}</span></div><div class="cnt">${js.length||""}</div></div>
       <div class="cards">${js.map(j=>card(j,today)).join("")||'<div class="none">—</div>'}</div></div>`;
   }).join("");
-  const we = addDays(weekStart, days.length-1);
+  const we = days.length ? days[days.length-1] : addDays(weekStart,4);
   return { key: label, eyebrow: label, title:`Week of ${MON[weekStart.getMonth()]} ${weekStart.getDate()} <span>– ${MON[we.getMonth()]} ${we.getDate()}</span>`,
     html:`<div class="weekwrap"><div class="weekstats">
       <div class="stat"><b>${inWeek.length}</b><span>Builds</span></div>
       <div class="stat"><b>${dels}</b><span>Deliveries</span></div>
       <div class="stat ${unpaid?"bad":"good"}"><b>${unpaid}</b><span>Not collected</span></div>
       <div class="stat"><b>${new Set(inWeek.map(j=>j.crew).filter(Boolean)).size}</b><span>Crews out</span></div>
-    </div><div class="week ${dens}" style="grid-template-columns:repeat(${days.length},minmax(0,1fr))">${cols}</div></div>` };
+    </div><div class="week ${dens}">${cols}</div></div>` };
 }
 
 function slideHeads(today){
@@ -506,9 +508,16 @@ function fitSide(){
 }
 // shrink cards step by step until every day column fits on screen
 function fitWeeks(){
-  document.querySelectorAll(".week .day").forEach(d => {
-    const c = d.querySelector(".cards"), over = () => c.scrollHeight > c.clientHeight + 1;
-    for (const cls of ["compact","tight","tighter","tightest"]) { if (!over()) break; d.classList.add(cls); }
+  // 1) busy days go double-wide (two stacks of cards), then 2) trim lines only if still needed
+  const steps = ["wide","tight","compact","tighter","tightest"];
+  document.querySelectorAll(".week").forEach(w => {
+    const days = [...w.querySelectorAll(".day")];
+    const over = d => { const c=d.querySelector(".cards"); return c.scrollHeight > c.clientHeight + 1; };
+    for (const cls of steps){
+      const busy = days.filter(over); if (!busy.length) break;
+      if (cls==="wide"){ const ok = busy.filter(d=>d.querySelectorAll(".card").length>=3); ok.forEach(d=>d.classList.add("wide")); continue; }
+      days.filter(over).forEach(d=>d.classList.add(cls));
+    }
   });
 }
 function show(i, resume){
@@ -538,6 +547,14 @@ let lastDay = startOfDay(new Date()).getTime();
   setInterval(async()=>{ await loadWeather(); }, 30*60*1000);
   setInterval(()=>{ const d = startOfDay(new Date()).getTime(); if (d!==lastDay){ lastDay=d; render(false); } }, 60*1000);
   setTimeout(()=>location.reload(), 6*3600*1000); // full refresh every 6h keeps the TV healthy
+})();
+
+/* ---------- self-update: reload when a newer version of this page is uploaded ---------- */
+(function(){
+  let mine=null;
+  const grab=()=>fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():null).catch(()=>null);
+  grab().then(t=>{ mine=t; });
+  setInterval(async()=>{ const t=await grab(); if(t && mine && t!==mine && t.includes("<\/html>")) location.reload(); }, 5*60*1000);
 })();
 </script>
 </body>

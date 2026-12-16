@@ -115,7 +115,7 @@ main{position:absolute;left:0;right:0;top:128px;bottom:64px}
 .todaygrid.big .pm{font-size:22px}
 .todaygrid.big .note{font-size:21px;-webkit-line-clamp:3}
 .side{display:flex;flex-direction:column;gap:28px;min-height:0}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;min-height:0;overflow:hidden}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 24px;min-height:0;overflow:hidden;display:flex;flex-direction:column}
 .panel h3{font-family:var(--cond);font-weight:700;font-size:26px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:14px;display:flex;justify-content:space-between}
 .panel h3 em{font-style:normal;color:var(--accent)}
 .li{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
@@ -128,6 +128,13 @@ main{position:absolute;left:0;right:0;top:128px;bottom:64px}
 .empty .big{font-family:var(--cond);font-weight:800;font-size:72px;color:var(--text);text-transform:uppercase}
 .empty p{font-size:26px;margin-top:10px}
 
+/* side lists shrink to fit every item */
+.side.dense .li{padding:8px 0;gap:12px} .side.dense .li .k .a{font-size:22px} .side.dense .li .k .b{font-size:15px}
+.side.dense .li .paid{width:32px;height:32px;border-radius:7px} .side.dense .panel h3{margin-bottom:8px}
+.side.dense2 .li{padding:5px 0} .side.dense2 .li .k{display:flex;align-items:baseline;gap:10px}
+.side.dense2 .li .k .a{font-size:20px;flex:none;max-width:60%} .side.dense2 .li .k .b{font-size:14px;margin:0}
+.side.dense2 .li .paid{width:26px;height:26px;border-radius:6px} .side.dense2 .panel{padding:16px 20px}
+.side.nonext .pnext{display:none}
 /* ---------- week slide ---------- */
 .weekwrap{display:flex;flex-direction:column;height:100%;gap:20px}
 .weekstats{display:flex;gap:16px}
@@ -401,11 +408,11 @@ function slideToday(today){
     : `<div class="empty"><div><div class="big">No builds today</div><p>${next.length?`Next up: ${next.length} build${next.length>1?"s":""} ${rel(nd,today).toLowerCase()==="tomorrow"?"tomorrow":"on "+DOWL[nd.getDay()]+" "+md(nd)}`:"Nothing on the books yet"}</p></div></div>`;
   const li = (j, sub) => `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">${sub}</div></div></div>`;
   const list = (arr, fn, empty) => !arr.length ? `<div class="li"><div class="k"><div class="b">${empty}</div></div></div>`
-    : (arr.length>4 ? arr.slice(0,3) : arr).map(fn).join("") + (arr.length>4 ? `<div class="li"><div class="k"><div class="b">+ ${arr.length-3} more</div></div></div>` : "");
+    : arr.map(fn).join("");
   return { key:"today", title:`Today <span>· ${DOWL[today.getDay()]} ${MON[today.getMonth()]} ${today.getDate()}</span>`, eyebrow:"Build Board",
     html:`<div class="todaylayout"><div style="min-height:0">${main}</div><div class="side">
-      <div class="panel" style="flex:1"><h3>Deliveries today <em>${dels.length}</em></h3>${list(dels, j=>li(j,`Build ${rel(j.build,today)} · ${j.pms.map(short).join(" / ")}`), "No deliveries today")}</div>
-      <div class="panel" style="flex:1"><h3>${rel(nd,today)==="Tomorrow"?"Building tomorrow":"Next builds · "+DOW[nd.getDay()]+" "+md(nd)} <em>${next.length}</em></h3>${list(next, j=>li(j,`${esc(j.crew||"Crew TBD")} · ${j.pms.map(short).join(" / ")}`), "Nothing scheduled")}</div>
+      <div class="panel pdel" style="flex:${Math.max(2,dels.length)} 1 0"><h3>Deliveries today <em>${dels.length}</em></h3>${list(dels, j=>li(j,`Build ${rel(j.build,today)} · ${j.pms.map(short).join(" / ")}`), "No deliveries today")}</div>
+      <div class="panel pnext" style="flex:${Math.max(2,next.length)} 1 0"><h3>${rel(nd,today)==="Tomorrow"?"Building tomorrow":"Next builds · "+DOW[nd.getDay()]+" "+md(nd)} <em>${next.length}</em></h3>${list(next, j=>li(j,`${esc(j.crew||"Crew TBD")} · ${j.pms.map(short).join(" / ")}`), "Nothing scheduled")}</div>
     </div></div>` };
 }
 
@@ -487,9 +494,15 @@ function render(keepIndex=true){
   order = buildSlides();
   $("#slides").innerHTML = order.map((s,i)=>`<section class="slide" data-i="${i}">${s.html}</section>`).join("");
   $("#dots").innerHTML = order.map((s,i)=>`<div class="dot" data-i="${i}">${s.label}<div class="bar"></div></div>`).join("");
-  fitWeeks();
+  fitWeeks(); fitSide();
   let i = keepIndex ? order.findIndex(s=>s.label===prevKey) : 0; if (i<0) i=0;
   show(i, true);
+}
+// Today's side lists: shrink rows, then give deliveries the whole column if needed
+function fitSide(){
+  const side=document.querySelector(".side"); if(!side) return;
+  const over=()=>[...side.querySelectorAll(".panel")].some(p=>p.offsetParent && p.scrollHeight>p.clientHeight+1);
+  for (const cls of ["dense","dense2","nonext"]) { if(!over()) break; side.classList.add(cls); }
 }
 // shrink cards step by step until every day column fits on screen
 function fitWeeks(){

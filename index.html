@@ -199,6 +199,7 @@ const CONFIG = {
   REFRESH_SECONDS: 120,          // how often to re-read the sheet
   WEEKS_AHEAD: 3,                // how many weeks the board shows (this week + 2)
   SHOW_SATURDAY: "auto",         // "auto" = only when jobs are booked on Saturday; true / false to force
+  SHOW_SUNDAY: "auto",           // same for Sunday
   WEATHER: { lat: 33.4484, lon: -112.0740, label: "Phoenix" },  // set to null to hide the weather slide
   HOT_F: 108, WIND_MPH: 25, RAIN_PCT: 40,                         // weather warning thresholds
 
@@ -410,6 +411,8 @@ function slideWeek(weekStart, today, label){
   const days = [0,1,2,3,4].map(i=>addDays(weekStart,i));
   const sat = addDays(weekStart,5), hasSat = JOBS.some(j=>sameDay(j.build,sat));
   if (CONFIG.SHOW_SATURDAY===true || (CONFIG.SHOW_SATURDAY==="auto" && hasSat)) days.push(sat);
+  const sun = addDays(weekStart,6), hasSun = JOBS.some(j=>sameDay(j.build,sun));
+  if (CONFIG.SHOW_SUNDAY===true || (CONFIG.SHOW_SUNDAY==="auto" && hasSun)) days.push(sun);
   const inWeek = JOBS.filter(j => j.build>=weekStart && j.build<addDays(weekStart,7));
   const unpaid = inWeek.filter(j=>!j.paid).length;
   const dels = JOBS.filter(j => j.delivery && j.delivery>=weekStart && j.delivery<addDays(weekStart,7)).length;

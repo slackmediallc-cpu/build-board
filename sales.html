@@ -82,7 +82,7 @@ canvas#fx{position:absolute;inset:0;pointer-events:none;z-index:5}
 .ring .sub b{color:var(--text);font-weight:700}
 .ring .over-badge{margin-top:22px;font-size:34px;padding:8px 22px}
 .cofacts{display:flex;flex-direction:column;gap:28px}
-.facts{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:20px}
 .fact{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 26px}
 .fact b{display:block;font-family:var(--cond);font-weight:800;font-size:64px;line-height:1}
 .fact span{font-size:19px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
@@ -271,8 +271,8 @@ function slideCompany(){
   const dim=new Date(cur.d.getFullYear(),cur.d.getMonth()+1,0).getDate();
   const dayFrac = isNow ? t.getDate()/dim : (cur.d>t?0:1);
   // working days left (Mon–Fri) after today
-  let wd=0; const fromDay = isNow ? t.getDate()+1 : (cur.d>t ? 1 : dim+1);
-  for(let d=fromDay; d<=dim; d++){ const dw=new Date(cur.d.getFullYear(),cur.d.getMonth(),d).getDay(); if(dw&&dw!==6) wd++; }
+  // every day counts: days left after today (or the whole month if it hasn't started)
+  const daysLeft = isNow ? dim - t.getDate() : (cur.d>t ? dim : 0);
   const need=Math.max(0,goal-act), proj = dayFrac>0 ? Math.round(act/dayFrac) : 0;
   // ring
   const R=300, C=2*Math.PI*R, base=Math.min(1,p), extra=Math.max(0,Math.min(1,p-1));
@@ -286,10 +286,12 @@ function slideCompany(){
   const months = MON.map((_,i)=> D.months.find(m=>m.d.getFullYear()===Y && m.d.getMonth()===i) || {d:new Date(Y,i,1),goal:NaN,actual:NaN});
   const strip = months.map(m=>{ const mp = m.goal>0&&!isNaN(m.actual) ? m.actual/m.goal : NaN; const isC = m===cur; const fut = m.d>t && !isC;
     return `<div class="mo ${isC?"cur":""} ${fut?"fut":""}"><div class="p">${isNaN(mp)?"":P(mp)+"%"}</div><div class="col"><i class="${mp>=1?"over":""}" style="--h:${isNaN(mp)?0:Math.min(1.3,mp)/1.3*100}%"></i></div><div class="l">${MON[m.d.getMonth()]}</div></div>`; }).join("");
-  const facts = over
-    ? `<div class="fact good"><b>+${act-goal}</b><span>Contracts past goal</span></div><div class="fact"><b>${wd}</b><span>Work days left</span></div>`
-    : `<div class="fact hl"><b>${need}</b><span>To hit goal</span></div><div class="fact"><b>${wd}</b><span>Work days ${isNow?"left":"in "+MON[cur.d.getMonth()]}</span></div>`;
-  const facts2 = isNow ? `<div class="fact ${proj>=goal?"good":""}"><b>${proj}</b><span>On pace for</span></div><div class="fact"><b>${isNow&&wd&&!over?(need/wd).toFixed(1):"—"}</b><span>Needed per work day</span></div>` : "";
+  const tiles = [];
+  tiles.push(over ? `<div class="fact good"><b>+${act-goal}</b><span>Contracts past goal</span></div>`
+                  : `<div class="fact hl"><b>${need}</b><span>To hit goal</span></div>`);
+  if (isNow) tiles.push(`<div class="fact ${proj>=goal?"good":""}"><b>${proj}</b><span>On pace for</span></div>`);
+  if (!over && daysLeft>0) tiles.push(`<div class="fact"><b>${(need/daysLeft).toFixed(1)}</b><span>Needed per day</span></div>`);
+  const facts = tiles.join(""), facts2 = "";
   return { key:"company", label:"Company Goal", eyebrow:"Company Goal", celebrate:over,
     title:`${MONL[cur.d.getMonth()]} Contracts <span>· goal ${goal}</span>`,
     html:`<div class="co"><div class="ring">${ring}<div class="center"><div class="big ${over?"over":""}">${P(p)}%</div>

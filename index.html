@@ -169,6 +169,9 @@ main{position:absolute;left:0;right:0;top:128px;bottom:64px}
 .allclear small{display:block;color:var(--muted);font-family:var(--sans);font-size:20px;font-weight:500;text-transform:none;margin-top:8px}
 
 /* needs scheduling */
+.two.one{grid-template-columns:1fr}
+.needlist{display:grid;column-gap:56px;align-content:start;min-height:0}
+.needlist .li{border-top:1px solid var(--line)}
 .when.urgent{color:var(--bad)}
 .row.crew.tbd b{color:var(--warn)} .row.crew.tbd svg{color:var(--warn)}
 .two.dense .li{padding:7px 0} .two.dense .li .k .a{font-size:24px} .two.dense .li .k .b{font-size:16px} .two.dense .when{font-size:20px}
@@ -454,16 +457,26 @@ function slideWeek(weekStart, today, label){
 }
 
 function slideNeeds(today){
-  const noDate = ALL.filter(j => !j.build).sort((a,b)=>(a.delivery||9e15)-(b.delivery||9e15));
-  const noCrew = ALL.filter(j => j.build && !j.crew).sort((a,b)=>a.build-b.build);
-  if (!noDate.length && !noCrew.length) return null;
+  const list = ALL.filter(j => !j.build || !j.crew);
+  if (!list.length) return null;
+  const key = j => j.build || j.delivery || null;            // soonest date first, undated last
+  list.sort((x,y)=> (key(x)||9e15) - (key(y)||9e15));
   const pmTxt = j => j.pms.length ? j.pms.map(short).join(" / ") : "No PM";
-  const tag = (t,red) => `<div class="when ${red?"urgent":"soon"}">${t}</div>`;
-  const rowA = j => `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">#${esc(j.num||"—")} · ${esc(pmTxt(j))}${j.crew?` · ${esc(j.crew)}`:""}${j.delivery?` · Delivery ${rel(j.delivery,today)}`:""}${j.notes?` · ${esc(j.notes)}`:""}</div></div>${tag("No date", j.delivery && j.delivery<=addDays(today,3))}</div>`;
-  const rowB = j => { const n=Math.round((j.build-today)/DAY); return `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">#${esc(j.num||"—")} · ${esc(pmTxt(j))}${j.delivery?` · Delivery ${rel(j.delivery,today)}`:""}</div></div><div class="when ${n<=2?"urgent":"soon"}">${rel(j.build,today)}<small>No crew yet</small></div></div>`; };
-  const panel = (h, arr, fn, empty) => `<div class="panel"><h3>${h} <em>${arr.length}</em></h3>${arr.length?arr.map(fn).join(""):`<div class="allclear">${empty}</div>`}</div>`;
-  return { key:"needs", eyebrow:"Needs Scheduling", title:`Needs Scheduling <span>· ${noDate.length+noCrew.length} job${noDate.length+noCrew.length===1?"":"s"}</span>`,
-    html:`<div class="two needs">${panel("No build date", noDate, rowA, "All dated")}${panel("Dated · no crew", noCrew, rowB, "All crewed")}</div>` };
+  const row = j => {
+    const miss = [!j.build && "No date", !j.crew && "No crew"].filter(Boolean).join(" · ");
+    const soon = d => d && Math.round((d-today)/DAY) <= 2;
+    const red = soon(j.build) || (!j.build && soon(j.delivery));
+    const bits = [`#${esc(j.num||"—")}`, esc(pmTxt(j))];
+    if (j.crew) bits.push(esc(j.crew));
+    if (j.delivery) bits.push(`Delivery ${rel(j.delivery,today)}`);
+    if (j.notes) bits.push(esc(j.notes));
+    return `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">${bits.join(" · ")}</div></div>
+      <div class="when ${red?"urgent":"soon"}">${j.build?rel(j.build,today):miss}<small>${j.build?miss:""}</small></div></div>`;
+  };
+  const cols = list.length > 7 ? 2 : 1;
+  return { key:"needs", eyebrow:"Needs Scheduling", title:`Needs to be Scheduled <span>· ${list.length} job${list.length===1?"":"s"}</span>`,
+    html:`<div class="two needs one"><div class="panel"><h3>Needs to be scheduled <em>${list.length}</em></h3>
+      <div class="needlist" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${list.map(row).join("")}</div></div></div>` };
 }
 
 function slideHeads(today){

@@ -168,6 +168,40 @@ main{position:absolute;left:0;right:0;top:128px;bottom:64px}
 .allclear{flex:1;display:grid;place-items:center;text-align:center;color:var(--good);font-family:var(--cond);font-size:44px;font-weight:700;text-transform:uppercase}
 .allclear small{display:block;color:var(--muted);font-family:var(--sans);font-size:20px;font-weight:500;text-transform:none;margin-top:8px}
 
+/* holidays */
+.hol{flex:none;border-radius:12px;padding:10px 12px;background:rgba(255,197,61,.10);border:1px dashed rgba(255,197,61,.55);display:flex;align-items:center;gap:12px}
+.hol .ht{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hicon{display:inline-block;flex:none;width:46px;height:46px} .hicon svg{width:100%;height:100%;overflow:visible}
+.hol.fill .hicon{width:150px;height:150px;margin-bottom:6px}
+.hicon.sm{width:26px;height:26px;vertical-align:middle;margin-right:6px}
+.hicon.xl{width:170px;height:170px;display:block;margin:0 auto 10px}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+@keyframes rise{0%{transform:translateY(0);opacity:0}20%{opacity:1}100%{transform:translateY(-16px);opacity:0}}
+@keyframes pop{0%,100%{transform:scale(.88)}50%{transform:scale(1.06)}}
+@keyframes wave{0%,100%{transform:skewY(0)}50%{transform:skewY(-3deg)}}
+.hicon .tw{animation:tw 1.8s ease-in-out infinite} .hicon .d2{animation-delay:.6s} .hicon .d3{animation-delay:1.2s}
+.hicon .sway{transform-origin:32px 56px;animation:sway 3s ease-in-out infinite}
+.hicon .rise{animation:rise 2.2s ease-in infinite}
+.hicon .pop{animation:pop 2.4s ease-in-out infinite}
+.hicon .wave{transform-origin:13px 30px;animation:wave 2.6s ease-in-out infinite}
+.hol b{font-family:var(--cond);font-weight:700;font-size:22px;text-transform:uppercase;color:var(--warn);letter-spacing:.03em;line-height:1.05}
+.hol span{font-size:14px;color:#d8c48f}
+.hol.closed{background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 14px,transparent 14px 28px);border:1px solid var(--line)}
+.hol.closed b{color:var(--text)} .hol.closed span{color:var(--muted)}
+.hol.fill{flex:1;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:8px}
+.hol.fill .ht{align-items:center}
+.hol.fill b{font-size:34px}
+.hol.fill span{font-size:17px}
+.day.holiday-off .dayh .dn{color:var(--muted)}
+.holtag{display:inline-block;font-family:var(--cond);font-weight:700;font-size:30px;letter-spacing:.14em;text-transform:uppercase;color:var(--warn);margin-bottom:10px}
+.holstrip{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px;height:56px;overflow:hidden}
+.holstrip .lbl{font-family:var(--cond);font-weight:700;font-size:22px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-right:6px}
+.hchip{font-size:18px;color:#d8c48f;background:rgba(255,197,61,.10);border:1px dashed rgba(255,197,61,.5);padding:8px 14px;border-radius:10px}
+.hchip b{color:var(--warn);font-weight:700}
+.hchip.closed{color:var(--muted);background:var(--panel2);border:1px solid var(--line)} .hchip.closed b{color:var(--text)}
+.wxhol{display:flex;align-items:center;justify-content:center;font-family:var(--cond);font-weight:700;font-size:17px;letter-spacing:.06em;text-transform:uppercase;color:var(--warn);text-align:center;line-height:1.1}
+.wxhol.closed{color:var(--text)}
 /* needs scheduling */
 .two.one{grid-template-columns:1fr}
 .needlist{display:grid;column-gap:56px;align-content:start;min-height:0}
@@ -224,6 +258,14 @@ const CONFIG = {
   HOT_F: 108, WIND_MPH: 25, RAIN_PCT: 40,                         // weather warning thresholds
 
   // Seconds each slide stays up. Set to 0 to turn a slide off.
+  // Holidays: worked out automatically every year. "closed" = no builds (day is greyed out).
+  // Every other holiday shows as a heads-up (supply houses often closed, trades cost more).
+  HOLIDAYS: {
+    closed: ["Thanksgiving","Christmas Eve","Christmas Day","New Year's Day"],
+    hide:   ["Columbus Day"],                     // holidays you don't want shown at all
+    extra:  [ /* { date:"2027-03-15", name:"Company Meeting", closed:true }, */ ],
+    note:   "Supply houses may be closed · trades cost more",
+  },
   SLIDES: { today: 20, needsScheduling: 15, thisWeek: 25, nextWeeks: 20, headsUp: 15, weather: 15 },
 
   // PM colors. Names must match the sheet. Anyone not listed still gets a color automatically.
@@ -278,6 +320,77 @@ function parseDate(v){
   if (m){ let y = m[3] ? +m[3] : new Date().getFullYear(); if (y<100) y+=2000; return new Date(y, m[1]-1, +m[2]); }
   const d = new Date(v); return isNaN(d) ? null : startOfDay(d);
 }
+/* ---------- holidays ---------- */
+const nthDow = (y,m,dow,n) => { const f=new Date(y,m,1); return new Date(y,m,1+((dow-f.getDay()+7)%7)+7*(n-1)); };
+const lastDow = (y,m,dow) => { const l=new Date(y,m+1,0); return new Date(y,m,l.getDate()-((l.getDay()-dow+7)%7)); };
+function holidaysFor(y){
+  const H = [
+    [new Date(y,0,1),"New Year's Day",true], [nthDow(y,0,1,3),"MLK Day"], [nthDow(y,1,1,3),"Presidents Day"],
+    [lastDow(y,4,1),"Memorial Day"], [new Date(y,5,19),"Juneteenth",true], [new Date(y,6,4),"Independence Day",true],
+    [nthDow(y,8,1,1),"Labor Day"], [nthDow(y,9,1,2),"Columbus Day"], [new Date(y,10,11),"Veterans Day",true],
+    [nthDow(y,10,4,4),"Thanksgiving"], [addDays(nthDow(y,10,4,4),1),"Day After Thanksgiving"],
+    [new Date(y,11,24),"Christmas Eve"], [new Date(y,11,25),"Christmas Day",true], [new Date(y,11,31),"New Year's Eve"],
+  ];
+  const out = [];
+  for (const [d,name,fixed] of H){
+    if (CONFIG.HOLIDAYS.hide.includes(name)) continue;
+    const closed = CONFIG.HOLIDAYS.closed.includes(name);
+    out.push({d,name,closed});
+    // fixed-date holidays that land on a weekend are observed Fri/Mon (supply houses follow this)
+    if (fixed && d.getDay()===6) out.push({d:addDays(d,-1), name:name+" (observed)", closed});
+    if (fixed && d.getDay()===0) out.push({d:addDays(d,1),  name:name+" (observed)", closed});
+  }
+  return out;
+}
+let HOL = null;
+function holiday(d){
+  if (!HOL){ HOL = {}; const y=new Date().getFullYear();
+    for (const yy of [y-1,y,y+1]) for (const h of holidaysFor(yy)) (HOL[h.d.toDateString()] ||= []).push(h);
+    for (const e of CONFIG.HOLIDAYS.extra){ const d=parseDate(e.date); if (d) (HOL[d.toDateString()] ||= []).push({d,name:e.name,closed:!!e.closed}); } }
+  const L = HOL[d.toDateString()]; if (!L) return null;
+  return { name: L.map(h=>h.name).join(" · "), closed: L.some(h=>h.closed) };
+}
+
+/* ---------- holiday icons (simple animated SVGs) ---------- */
+const HICON = {
+  tree:`<svg viewBox="0 0 64 64"><rect x="28" y="50" width="8" height="9" rx="1" fill="#8a5a33"/>
+    <path d="M32 8 L50 30 H42 L54 46 H10 L22 30 H14 Z" fill="#2fa865"/><path d="M32 8 L50 30 H42 L54 46 H32 Z" fill="#27945a"/>
+    <path class="tw" d="M32 2 l2.4 5 5.4.6-4 3.7 1.1 5.3L32 14l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z" fill="#ffc83d"/>
+    <circle class="tw" cx="27" cy="26" r="2.6" fill="#ff4d4d"/><circle class="tw d2" cx="38" cy="33" r="2.6" fill="#ffc83d"/>
+    <circle class="tw d3" cx="22" cy="41" r="2.6" fill="#5ab0ff"/><circle class="tw" cx="42" cy="42" r="2.6" fill="#ff4d4d"/><circle class="tw d2" cx="32" cy="39" r="2.4" fill="#fff"/></svg>`,
+  santa:`<svg viewBox="0 0 64 64"><g class="sway"><path d="M12 44 C14 24 30 10 46 14 C52 16 56 24 54 32 C50 26 44 24 40 26 C46 30 48 38 48 44 Z" fill="#e23b3b"/>
+    <path d="M40 26 C44 24 50 26 54 32" fill="none" stroke="#b92b2b" stroke-width="2"/>
+    <rect x="8" y="42" width="44" height="11" rx="5.5" fill="#f4f4f4"/><circle cx="54" cy="34" r="6" fill="#f4f4f4"/></g></svg>`,
+  champagne:`<svg viewBox="0 0 64 64"><path d="M24 6 H40 L38 28 C37 34 34 36 32 36 C30 36 27 34 26 28 Z" fill="rgba(255,224,138,.25)" stroke="#ffe08a" stroke-width="2"/>
+    <path d="M25.4 16 H38.6 L37.6 28 C36.8 32.5 34.5 34 32 34 C29.5 34 27.2 32.5 26.4 28 Z" fill="#ffc83d"/>
+    <rect x="31" y="36" width="2" height="16" fill="#ffe08a"/><rect x="24" y="52" width="16" height="3" rx="1.5" fill="#ffe08a"/>
+    <circle class="rise" cx="30" cy="30" r="1.4" fill="#fff"/><circle class="rise d2" cx="34" cy="28" r="1.1" fill="#fff"/><circle class="rise d3" cx="32" cy="31" r="1" fill="#fff"/>
+    <path class="tw" d="M48 10 l1.5 3 3 .5-2.2 2.1.6 3L48 17l-2.9 1.6.6-3-2.2-2.1 3-.5z" fill="#ffe08a"/><path class="tw d2" d="M14 20 l1 2 2 .3-1.5 1.4.4 2L14 24.7l-1.9 1 .4-2-1.5-1.4 2-.3z" fill="#ffe08a"/></svg>`,
+  burst:`<svg viewBox="0 0 64 64"><g class="pop" style="transform-origin:32px 32px">${[...Array(12)].map((_,i)=>{const a=i*30*Math.PI/180;return `<line x1="${32+Math.cos(a)*8}" y1="${32+Math.sin(a)*8}" x2="${32+Math.cos(a)*24}" y2="${32+Math.sin(a)*24}" stroke="var(--c${i%3})" stroke-width="3.2" stroke-linecap="round"/><circle cx="${32+Math.cos(a)*28}" cy="${32+Math.sin(a)*28}" r="2" fill="var(--c${i%3})"/>`}).join("")}</g><circle cx="32" cy="32" r="4" fill="var(--c0)"/></svg>`,
+  turkey:`<svg viewBox="0 0 64 64"><g class="sway">${["#c0392b","#e67e22","#f1c40f","#e67e22","#c0392b"].map((c,i)=>`<ellipse cx="32" cy="16" rx="7" ry="16" fill="${c}" transform="rotate(${-60+i*30} 32 34)"/>`).join("")}</g>
+    <circle cx="32" cy="38" r="13" fill="#8a5a33"/><circle cx="32" cy="25" r="7" fill="#a06a3d"/><circle cx="30" cy="23.5" r="1.3" fill="#111"/><circle cx="34" cy="23.5" r="1.3" fill="#111"/>
+    <path d="M32 26 l3 2.4 -3 1.6 z" fill="#ffc83d"/><path d="M33 29 c2 2 2 5 0 6" stroke="#e23b3b" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M26 52 v6 M38 52 v6" stroke="#ffc83d" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+  bag:`<svg viewBox="0 0 64 64"><g class="sway"><path d="M24 22 C24 12 40 12 40 22" fill="none" stroke="#ffe08a" stroke-width="3"/>
+    <path d="M14 20 H50 L47 56 H17 Z" fill="#e8742c"/><path d="M14 20 H50 L49 30 H15 Z" fill="#c95f1f"/>
+    <text x="32" y="47" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="800" font-size="12" fill="#fff">SALE</text></g></svg>`,
+  flag:`<svg viewBox="0 0 64 64"><rect x="10" y="8" width="3" height="50" rx="1.5" fill="#c9ced6"/><g class="wave">
+    ${[0,1,2,3,4,5,6].map(i=>`<rect x="13" y="${12+i*4.4}" width="42" height="4.4" fill="${i%2?"#fff":"#d63b3b"}"/>`).join("")}
+    <rect x="13" y="12" width="18" height="17.6" fill="#2c4f9e"/>${[0,1,2].map(r=>[0,1,2].map(c=>`<circle cx="${17+c*5}" cy="${16+r*5}" r="1.1" fill="#fff"/>`).join("")).join("")}</g></svg>`,
+  hardhat:`<svg viewBox="0 0 64 64"><g class="sway"><path d="M12 40 C12 24 22 16 32 16 C42 16 52 24 52 40 Z" fill="#ffc83d"/><rect x="29" y="14" width="6" height="26" rx="3" fill="#f0b323"/>
+    <rect x="6" y="40" width="52" height="7" rx="3.5" fill="#f0b323"/></g></svg>`,
+  star:`<svg viewBox="0 0 64 64"><path class="pop" style="transform-origin:32px 32px" d="M32 6 l7.6 15.6 17.2 2.4 -12.5 12 3 17.1L32 45l-15.3 8.1 3-17.1-12.5-12 17.2-2.4z" fill="#ffc83d"/></svg>`,
+};
+const HMAP = { "Christmas Day":["tree"], "Christmas Eve":["santa"], "New Year's Eve":["champagne"], "New Year's Day":["burst","#ffc83d,#ffe08a,#ffffff"],
+  "Independence Day":["burst","#e23b3b,#ffffff,#3b6fe2"], "Memorial Day":["flag"], "Veterans Day":["flag"], "Juneteenth":["star"],
+  "Labor Day":["hardhat"], "Thanksgiving":["turkey"], "Day After Thanksgiving":["bag"], "MLK Day":["star"], "Presidents Day":["star"] };
+function holIcon(name, cls=""){
+  const base = String(name).split(" · ")[0].replace(" (observed)","");
+  const m = HMAP[base] || ["star"]; const cols = (m[1]||"#ffc83d,#ffe08a,#ffffff").split(",");
+  return `<span class="hicon ${cls}" style="--c0:${cols[0]};--c1:${cols[1]};--c2:${cols[2]}">${HICON[m[0]]}</span>`;
+}
+const holBlock = (h, cls="") => h ? `<div class="hol ${h.closed?"closed":""} ${cls}">${holIcon(h.name)}<div class="ht"><b>${esc(h.name)}</b><span>${h.closed?"Closed · no builds":esc(CONFIG.HOLIDAYS.note)}</span></div></div>` : "";
+
 function rel(d, today){ const n = Math.round((d-today)/DAY);
   if (n===0) return "Today"; if (n===1) return "Tomorrow"; if (n===-1) return "Yesterday";
   if (n>1 && n<7) return DOWL[d.getDay()]; return `${DOW[d.getDay()]} ${md(d)}`; }
@@ -417,7 +530,7 @@ function slideToday(today){
   const rows = Math.max(1, Math.ceil(n/cols));
   const main = n ? `<div class="sec-h">Building today <span class="n">${n}</span></div>
       <div class="todaygrid ${cls}" style="grid-template-columns:repeat(${cols},minmax(0,1fr));align-items:start">${builds.map(j=>card(j,today,{hideDelivery:true})).join("")}</div>`
-    : `<div class="empty"><div><div class="big">No builds today</div><p>${next.length?`Next up: ${next.length} build${next.length>1?"s":""} ${rel(nd,today).toLowerCase()==="tomorrow"?"tomorrow":"on "+DOWL[nd.getDay()]+" "+md(nd)}`:"Nothing on the books yet"}</p></div></div>`;
+    : `<div class="empty"><div>${holiday(today)?`${holIcon(holiday(today).name,"xl")}<div class="holtag">${esc(holiday(today).name)}</div>`:""}<div class="big">No builds today</div><p>${next.length?`Next up: ${next.length} build${next.length>1?"s":""} ${rel(nd,today).toLowerCase()==="tomorrow"?"tomorrow":"on "+DOWL[nd.getDay()]+" "+md(nd)}`:"Nothing on the books yet"}</p></div></div>`;
   const li = (j, sub) => `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">${sub}</div></div></div>`;
   const list = (arr, fn, empty) => !arr.length ? `<div class="li"><div class="k"><div class="b">${empty}</div></div></div>`
     : arr.map(fn).join("");
@@ -441,10 +554,10 @@ function slideWeek(weekStart, today, label){
   const maxN = Math.max(0,...days.map(d=>inWeek.filter(j=>sameDay(j.build,d)).length));
   const dens = "";
   const cols = days.map(d => {
-    const js = inWeek.filter(j=>sameDay(j.build,d)); const isT = sameDay(d,today);
-    return `<div class="day ${isT?"today":""} ${d<today?"past":""}">
+    const js = inWeek.filter(j=>sameDay(j.build,d)); const isT = sameDay(d,today); const h = holiday(d);
+    return `<div class="day ${isT?"today":""} ${d<today?"past":""} ${h&&h.closed&&!js.length?"holiday-off":""}">
       <div class="dayh"><div><span class="dn">${DOW[d.getDay()]}</span><span class="dd">${MON[d.getMonth()]} ${d.getDate()}</span></div><div class="cnt">${js.length||""}</div></div>
-      <div class="cards">${js.map(j=>card(j,today)).join("")||'<div class="none">—</div>'}</div></div>`;
+      <div class="cards">${holBlock(h, h&&h.closed&&!js.length?"fill":"")}${js.map(j=>card(j,today)).join("")||(h?"":'<div class="none">—</div>')}</div></div>`;
   }).join("");
   const we = days.length ? days[days.length-1] : addDays(weekStart,4);
   return { key: label, eyebrow: label, title:`Week of ${MON[weekStart.getMonth()]} ${weekStart.getDate()} <span>– ${MON[we.getMonth()]} ${we.getDate()}</span>`,
@@ -486,8 +599,10 @@ function slideHeads(today){
   const when = (d, soon) => `<div class="when ${soon?"soon":""}">${rel(d,today)}<small>${DOW[d.getDay()]} ${md(d)}</small></div>`;
   const li = (j, sub, d) => `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">${sub}</div></div>${when(d, d<=addDays(today,2))}</div>`;
   const maxRows = 8;
+  const upcoming = []; for (let k=0;k<21;k++){ const d=addDays(today,k), h=holiday(d); if (h) upcoming.push({d,h}); }
+  const strip = upcoming.length ? `<div class="holstrip"><span class="lbl">Upcoming holidays</span>${upcoming.map(({d,h})=>`<span class="hchip ${h.closed?"closed":""}">${holIcon(h.name,"sm")}<b>${esc(h.name)}</b> ${DOW[d.getDay()]} ${md(d)}${h.closed?" · closed":""}</span>`).join("")}</div>` : "";
   return { key:"heads", eyebrow:"Heads Up", title:`Needs attention`,
-    html:`<div class="two">
+    html:`${strip}<div class="two" style="${strip?"height:calc(100% - 78px)":""}">
       <div class="panel"><h3>Money not collected <em>${unpaid.length}</em></h3>${unpaid.length?unpaid.slice(0,maxRows).map(j=>li(j,`#${esc(j.num)} · ${j.pms.map(short).join(" / ")}`,j.build)).join("")+(unpaid.length>maxRows?`<div class="li"><div class="k"><div class="b">+ ${unpaid.length-maxRows} more</div></div></div>`:""):`<div class="allclear">All collected<small>Every upcoming build is paid</small></div>`}</div>
       <div class="panel"><h3>Deliveries · next 3 days <em>${dels.length}</em></h3>${dels.length?dels.slice(0,maxRows).map(j=>li(j,`${buildTxt(j,today)} · ${esc(j.crew||"Crew TBD")} · ${j.pms.map(short).join(" / ")}`,j.delivery)).join(""):`<div class="allclear" style="color:var(--muted)">No deliveries<small>Nothing arriving in the next 3 days</small></div>`}</div>
     </div>` };
@@ -504,7 +619,7 @@ function slideWeather(today){
     if (rain>=CONFIG.RAIN_PCT) flags.push(`<div class="flag">Rain ${rain}%</div>`);
     if (gust>=CONFIG.WIND_MPH) flags.push(`<div class="flag">Wind ${gust} mph</div>`);
     const n = JOBS.filter(j=>sameDay(j.build,dt)).length;
-    return `<div class="wxd ${sameDay(dt,today)?"today":""}"><div class="dn">${sameDay(dt,today)?"Today":DOW[dt.getDay()]}</div><div class="dd">${MON[dt.getMonth()]} ${dt.getDate()}</div>
+    return `<div class="wxd ${sameDay(dt,today)?"today":""}"><div class="dn">${sameDay(dt,today)?"Today":DOW[dt.getDay()]}</div><div class="dd">${MON[dt.getMonth()]} ${dt.getDate()}</div>${holiday(dt)?`<div class="wxhol ${holiday(dt).closed?"closed":""}">${holIcon(holiday(dt).name,"sm")}${esc(holiday(dt).name)}</div>`:""}
       <div class="ic">${wxIcon(WX.weather_code[i])}</div><div class="hi">${hi}°</div><div class="lo">Low ${lo}°</div>
       <div class="meta"><span>💧 ${rain}% rain</span><span>💨 gusts ${gust} mph</span></div>${flags.join("")}
       <div class="jobs"><b>${n}</b><span>build${n===1?"":"s"}</span></div></div>`;

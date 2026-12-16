@@ -159,7 +159,7 @@ const CONFIG = {
   // Sheet → File → Share → Publish to web → pick the "TV" tab → CSV → Publish. Paste the link here.
   // Leave empty ("") to show sample numbers.
   SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vR5wZQaHkoAs1VpAh5wWPw5iLFvjOh5_5x7un498j8c_rZLeipWqlT5CyC_ZFMnE3b_lFmKJKEhLXSh/pub?gid=708584067&single=true&output=csv",
-  REFRESH_SECONDS: 300,
+  REFRESH_SECONDS: 120,
   GOAL_YEAR: 2027,
   // Seconds each slide stays up. 0 turns a slide off.
   SLIDES: { goals: 25, company: 20, leaders: 20, pmotm: 20 },
@@ -256,7 +256,7 @@ function slideGoals(){
         ${over?`<span class="over-badge ob">${STAR}+${P(x.p)-100}% over</span>`:""}</div>
       <div class="pct ${over?"over":""}">${P(x.p)}%</div></div>`; }).join("");
   const paceTxt = pace>0&&pace<1 ? `<div class="legend"><span class="pace"></span>Where you'd be on pace today (${P(pace)}%)</div><div class="legend"><span class="sw" style="background:var(--good)"></span>Ahead of pace</div><div class="legend"><span class="sw" style="background:var(--accent)"></span>Behind pace</div>` : "";
-  return { key:"goals", label:"PM Goals", eyebrow:"Sales Board", celebrate:anyOver,
+  return { key:"goals", label:"PM Goals", eyebrow:"Sales Board", celebrate:false,
     title:`${CONFIG.GOAL_YEAR} PM Goals <span>· % of yearly goal</span>`,
     html:`<div class="goalhead">${paceTxt}<div class="legend"><span class="sw" style="background:var(--gold)"></span>Goal crushed</div></div><div class="goals" style="grid-template-rows:repeat(${rows},auto)">${html}</div>` };
 }

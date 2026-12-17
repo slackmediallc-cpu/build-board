@@ -202,6 +202,8 @@ main{position:absolute;left:0;right:0;top:128px;bottom:64px}
 .hchip.closed{color:var(--muted);background:var(--panel2);border:1px solid var(--line)} .hchip.closed b{color:var(--text)}
 .wxhol{display:flex;align-items:center;justify-content:center;font-family:var(--cond);font-weight:700;font-size:17px;letter-spacing:.06em;text-transform:uppercase;color:var(--warn);text-align:center;line-height:1.1}
 .wxhol.closed{color:var(--text)}
+/* single-page mode */
+.single-view .dots{visibility:hidden}
 /* needs scheduling */
 .two.one{grid-template-columns:1fr}
 .needlist{display:grid;column-gap:56px;align-content:start;min-height:0}
@@ -629,7 +631,21 @@ function slideWeather(today){
 
 /* ---------- rotation ---------- */
 let order = [], cur = -1, timer = null;
+// ?view=needs  → only the Needs Scheduling page (add more with commas later, e.g. ?view=needs,weather)
+const VIEW = (new URLSearchParams(location.search).get("view")||"").toLowerCase().split(",").map(v=>v.trim()).filter(Boolean);
+if (VIEW.length) document.documentElement.classList.add("single-view");
 function buildSlides(){
+  if (VIEW.length){
+    const today = startOfDay(new Date()); const L = [];
+    for (const v of VIEW){
+      if (v==="needs"){ const n = slideNeeds(today) || { key:"needs", eyebrow:"Needs Scheduling", title:"Needs to be Scheduled",
+          html:`<div class="empty"><div><div class="big" style="color:var(--good)">All jobs scheduled</div><p>Every job has a build date and a crew</p></div></div>` };
+        L.push({...n, secs:VIEW.length>1?20:3600, label:"Needs Scheduling"}); }
+      if (v==="weather"){ const w = slideWeather(today); if (w) L.push({...w, secs:15, label:"Weather"}); }
+      if (v==="today") L.push({...slideToday(today), secs:20, label:"Today"});
+    }
+    if (L.length) return L;
+  }
   const today = startOfDay(new Date()); const S = CONFIG.SLIDES; const list = [];
   if (S.today) list.push({...slideToday(today), secs:S.today, label:"Today"});
   if (S.needsScheduling){ const n = slideNeeds(today); if (n) list.push({...n, secs:S.needsScheduling, label:"Needs Scheduling"}); }
@@ -655,6 +671,7 @@ function fitTwo(){
   document.querySelectorAll(".two.needs").forEach(t=>{
     const over=()=>[...t.querySelectorAll(".panel")].some(p=>p.scrollHeight>p.clientHeight+1);
     for (const cls of ["dense","dense2"]) { if(!over()) break; t.classList.add(cls); }
+    if (over()) t.querySelectorAll(".needlist").forEach(n=>n.style.gridTemplateColumns="repeat(3,minmax(0,1fr))");
   });
 }
 function fitSide(){

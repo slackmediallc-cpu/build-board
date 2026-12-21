@@ -282,6 +282,8 @@ const CONFIG = {
     extra:  [ /* { date:"2027-03-15", name:"Company Meeting", closed:true }, */ ],
     note:   "Supply houses may be closed · trades cost more",
   },
+  // Seconds per page on single-screen addresses like ?view=needs,money (main board timing is in SLIDES below)
+  VIEW_SECONDS: { needs: 60, money: 20, weather: 15, today: 20 },
   SLIDES: { today: 20, needsScheduling: 15, thisWeek: 25, nextWeeks: 20, headsUp: 15, weather: 15 },
 
   // PM colors. Names must match the sheet. Anyone not listed still gets a color automatically.
@@ -643,6 +645,26 @@ function slideNeeds(today){
 }
 
 const k0 = (d,today) => sameDay(d,today) ? "Today" : `${DOW[d.getDay()]} ${md(d)}`;
+// Money page (only used on single-screen addresses): every scheduled or built job not yet collected
+function slideMoney(today){
+  const unpaid = ALL.filter(j => j.build && !j.paid);
+  const built = unpaid.filter(j => j.build < today).sort((a,b)=>a.build-b.build);      // oldest first = most overdue
+  const coming = unpaid.filter(j => j.build >= today).sort((a,b)=>a.build-b.build);   // soonest first
+  const pmTxt = j => j.pms.length ? j.pms.map(short).join(" / ") : "No PM";
+  const sub = j => [`#${esc(j.num||"—")}`, esc(pmTxt(j)), j.crew?esc(j.crew):"Crew TBD"].join(" · ");
+  const rowBuilt = j => { const n=Math.round((today-j.build)/DAY);
+    return `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">${sub(j)}</div></div>
+      <div class="when ${n>=7?"urgent":"soon"}">${n===1?"Yesterday":n+" days ago"}<small>Built ${DOW[j.build.getDay()]} ${md(j.build)}</small></div></div>`; };
+  const rowComing = j => { const n=Math.round((j.build-today)/DAY);
+    return `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">${sub(j)}</div></div>
+      <div class="when ${n<=2?"urgent":"soon"}">${rel(j.build,today)}<small>${n===0?"Building today":"Builds "+DOW[j.build.getDay()]+" "+md(j.build)}</small></div></div>`; };
+  const panel = (h, arr, fn, empty) => `<div class="panel"><h3>${h} <em>${arr.length}</em></h3>${arr.length?`<div class="needlist" style="grid-template-columns:1fr">${arr.map(fn).join("")}</div>`:`<div class="allclear">${empty}</div>`}</div>`;
+  const total = built.length + coming.length;
+  return { key:"money", eyebrow:"Needs Attention", title:`Money Not Collected <span>· ${total} job${total===1?"":"s"}</span>`,
+    html: total ? `<div class="two needs money">${panel("Already built", built, rowBuilt, "All collected")}${panel("Scheduled", coming, rowComing, "All collected")}</div>`
+      : `<div class="empty"><div><div class="big" style="color:var(--good)">All money collected</div><p>Every scheduled and built job is paid</p></div></div>` };
+}
+
 function slideHeads(today){
   const end = addDays(monday(today), 7*CONFIG.WEEKS_AHEAD);
   const unpaid = JOBS.filter(j=>!j.paid && j.build>=today && j.build<end).sort((a,b)=>a.build-b.build);
@@ -681,7 +703,10 @@ function slideWeather(today){
 /* ---------- rotation ---------- */
 let order = [], cur = -1, timer = null;
 // ?view=needs  → only the Needs Scheduling page (add more with commas later, e.g. ?view=needs,weather)
-const VIEW = (new URLSearchParams(location.search).get("view")||"").toLowerCase().split(",").map(v=>v.trim()).filter(Boolean);
+// "needs" on its own now means Anthony's full rotation (needs + money); use "needsonly" for just the one page
+const VIEW_ALIASES = { needs: "needs,money", needsonly: "needs" };
+const _rawView = (new URLSearchParams(location.search).get("view")||"").toLowerCase().trim();
+const VIEW = (VIEW_ALIASES[_rawView] ?? _rawView).split(",").map(v=>v.trim()).filter(Boolean);
 if (VIEW.length) document.documentElement.classList.add("single-view");
 function buildSlides(){
   if (VIEW.length){
@@ -689,9 +714,10 @@ function buildSlides(){
     for (const v of VIEW){
       if (v==="needs"){ const n = slideNeeds(today) || { key:"needs", eyebrow:"Needs Scheduling", title:"Needs to be Scheduled",
           html:`<div class="empty"><div><div class="big" style="color:var(--good)">All jobs scheduled</div><p>Every job has a build date and a crew</p></div></div>` };
-        L.push({...n, secs:VIEW.length>1?20:3600, label:"Needs Scheduling"}); }
-      if (v==="weather"){ const w = slideWeather(today); if (w) L.push({...w, secs:15, label:"Weather"}); }
-      if (v==="today") L.push({...slideToday(today), secs:20, label:"Today"});
+        L.push({...n, secs:VIEW.length>1?CONFIG.VIEW_SECONDS.needs:3600, label:"Needs Scheduling"}); }
+      if (v==="money") L.push({...slideMoney(today), secs:VIEW.length>1?CONFIG.VIEW_SECONDS.money:3600, label:"Money"});
+      if (v==="weather"){ const w = slideWeather(today); if (w) L.push({...w, secs:CONFIG.VIEW_SECONDS.weather, label:"Weather"}); }
+      if (v==="today") L.push({...slideToday(today), secs:CONFIG.VIEW_SECONDS.today, label:"Today"});
     }
     if (L.length) return L;
   }
@@ -720,7 +746,7 @@ function fitTwo(){
   document.querySelectorAll(".two.needs").forEach(t=>{
     const over=()=>[...t.querySelectorAll(".panel")].some(p=>p.scrollHeight>p.clientHeight+1);
     for (const cls of ["dense","dense2"]) { if(!over()) break; t.classList.add(cls); }
-    if (over()) t.querySelectorAll(".needlist").forEach(n=>n.style.gridTemplateColumns="repeat(3,minmax(0,1fr))");
+    if (over()) t.querySelectorAll(".needlist").forEach(n=>n.style.gridTemplateColumns=t.classList.contains("money")?"repeat(2,minmax(0,1fr))":"repeat(3,minmax(0,1fr))");
   });
 }
 function fitSide(){

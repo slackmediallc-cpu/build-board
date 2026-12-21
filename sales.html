@@ -121,6 +121,10 @@ canvas#fx{position:absolute;inset:0;pointer-events:none;z-index:5}
 .r .v{font-family:var(--cond);font-weight:700;font-size:30px;font-variant-numeric:tabular-nums}
 .r .bar{position:absolute;left:60px;bottom:0;height:3px;background:var(--accent);opacity:.55;width:0;transition:width 1.4s}
 .slide.on .r .bar{width:var(--w)}
+.rest.dense .r{padding:7px 4px} .rest.dense .r .nm,.rest.dense .r .v,.rest.dense .r .n{font-size:25px}
+.rest.two{display:grid;grid-template-columns:1fr 1fr;column-gap:36px}
+.rest.two .r{grid-template-columns:40px 1fr auto;gap:10px;padding:6px 2px} .rest.two .r .nm,.rest.two .r .v{font-size:22px} .rest.two .r .n{font-size:20px}
+.rest.two .r .bar{left:44px}
 .ldnote{font-size:18px;color:var(--muted);margin-top:16px}
 
 /* ---------- PM of the month ---------- */
@@ -300,14 +304,15 @@ function slideCompany(){
 }
 
 function slideLeaders(){
-  const L=[...D.leaders].filter(x=>!isNaN(x.val)).sort((a,b)=>b.val-a.val); if(!L.length) return null;
+  const L=[...D.leaders].filter(x=>!isNaN(x.val) && x.val>0).sort((a,b)=>b.val-a.val);   // $0 = not on the board if(!L.length) return null;
   const top=L[0].val||1; const u=D.leadersUpdated || new Date();
   const pod=(x,cls,n)=> x?`<div class="pod ${cls}"><div class="medal">${n}</div><div class="who">${esc(x.name)}</div><div class="amt">${esc(x.label)}</div><div class="block">${n}</div></div>`:`<div></div>`;
-  const rest=L.slice(3,15).map((x,i)=>`<div class="r"><div class="n">${i+4}</div><div class="nm">${esc(x.name)}</div><div class="v">${esc(x.label)}</div><div class="bar" style="--w:${x.val/top*80}%"></div></div>`).join("");
+  const restN=Math.max(0,L.length-3), dens = restN<=12 ? "" : restN<=17 ? "dense" : "dense two";
+  const rest=L.slice(3).map((x,i)=>`<div class="r"><div class="n">${i+4}</div><div class="nm">${esc(x.name)}</div><div class="v">${esc(x.label)}</div><div class="bar" style="--w:${x.val/top*80}%"></div></div>`).join("");
   return { key:"leaders", label:"Sales Leaders", eyebrow:"Sales Leaders",
     title:`${MONL[u.getMonth()]} Sales Leaders`,
     html:`<div class="ld"><div class="podium">${pod(L[1],"p2",2)}${pod(L[0],"p1",1)}${pod(L[2],"p3",3)}</div>
-      <div><div class="rest">${rest}</div><div class="ldnote">Updated ${DOWL[u.getDay()]} ${MON[u.getMonth()]} ${u.getDate()} · ${L.length} on the board</div></div></div>` };
+      <div><div class="rest ${dens}">${rest}</div><div class="ldnote">Updated ${DOWL[u.getDay()]} ${MON[u.getMonth()]} ${u.getDate()} · ${L.length} on the board</div></div></div>` };
 }
 
 function photoURL(v){ v=String(v||"").trim(); if(!v) return "";
@@ -367,6 +372,14 @@ setInterval(tick,1000); tick();
   await load(); setStatus(); render(false); let sig=JSON.stringify(D);
   setInterval(async()=>{ await load(); setStatus(); const s=JSON.stringify(D); if(s!==sig){ sig=s; render(true); } }, CONFIG.REFRESH_SECONDS*1000);
   setTimeout(()=>location.reload(), 6*3600*1000);
+})();
+
+/* ---------- self-update: reload when a newer version of this page is uploaded ---------- */
+(function(){
+  let mine=null;
+  const grab=()=>fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():null).catch(()=>null);
+  grab().then(t=>{ mine=t; });
+  setInterval(async()=>{ const t=await grab(); if(t && mine && t!==mine && t.includes("<\/html>")) location.reload(); }, 5*60*1000);
 })();
 </script>
 </body>

@@ -202,6 +202,18 @@ main{position:absolute;left:0;right:0;top:128px;bottom:64px}
 .hchip.closed{color:var(--muted);background:var(--panel2);border:1px solid var(--line)} .hchip.closed b{color:var(--text)}
 .wxhol{display:flex;align-items:center;justify-content:center;font-family:var(--cond);font-weight:700;font-size:17px;letter-spacing:.06em;text-transform:uppercase;color:var(--warn);text-align:center;line-height:1.1}
 .wxhol.closed{color:var(--text)}
+/* birthdays */
+.hol.bday{background:rgba(244,114,182,.12);border:1px dashed rgba(244,114,182,.6)}
+.hol.bday b{color:#f9a8d4} .hol.bday span{color:#f5c6dd}
+.hchip.bday{background:rgba(244,114,182,.12);border-color:rgba(244,114,182,.6);color:#f5c6dd} .hchip.bday b{color:#f9a8d4}
+.wxhol.bday{color:#f9a8d4}
+.bdaybanner{flex:none;display:flex;align-items:center;justify-content:center;gap:24px;margin-bottom:22px;padding:14px 24px;border-radius:16px;
+  background:linear-gradient(100deg,rgba(244,114,182,.18),rgba(255,200,61,.14),rgba(244,114,182,.18));border:1px solid rgba(244,114,182,.5);text-align:center}
+.bdaybanner .hicon{width:64px;height:64px}
+.bdaybanner b{display:block;font-family:var(--cond);font-weight:800;font-size:44px;line-height:1;text-transform:uppercase;color:#fbcfe8}
+.bdaybanner span{font-size:18px;color:#f5c6dd}
+@keyframes flick{0%,100%{transform:scale(1,1)}25%{transform:scale(.85,1.1)}50%{transform:scale(1.1,.9)}75%{transform:scale(.9,1.05)}}
+.hicon .flick{animation:flick .9s ease-in-out infinite}
 /* single-page mode */
 .single-view .dots{visibility:hidden}
 /* needs scheduling */
@@ -252,6 +264,8 @@ const CONFIG = {
   // Paste that link here. Leave empty ("") to show demo jobs.
   SHEET_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfNFIFVGz1T92SXTDIZ-F2XSvjvu_HXm0gP_Km5A9OxVjcUKiAs9XLnDK1IKw0t4UycLYVBWQ7jN0p/pub?output=csv",
 
+  // Birthdays tab: Publish to web → pick "Birthdays" → CSV. Paste that link here ("" = no birthdays).
+  BIRTHDAYS_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfNFIFVGz1T92SXTDIZ-F2XSvjvu_HXm0gP_Km5A9OxVjcUKiAs9XLnDK1IKw0t4UycLYVBWQ7jN0p/pub?gid=359912535&single=true&output=csv",
   REFRESH_SECONDS: 120,          // how often to re-read the sheet
   WEEKS_AHEAD: 3,                // how many weeks the board shows (this week + 2)
   SHOW_SATURDAY: "auto",         // "auto" = only when jobs are booked on Saturday; true / false to force
@@ -381,16 +395,48 @@ const HICON = {
     <rect x="13" y="12" width="18" height="17.6" fill="#2c4f9e"/>${[0,1,2].map(r=>[0,1,2].map(c=>`<circle cx="${17+c*5}" cy="${16+r*5}" r="1.1" fill="#fff"/>`).join("")).join("")}</g></svg>`,
   hardhat:`<svg viewBox="0 0 64 64"><g class="sway"><path d="M12 40 C12 24 22 16 32 16 C42 16 52 24 52 40 Z" fill="#ffc83d"/><rect x="29" y="14" width="6" height="26" rx="3" fill="#f0b323"/>
     <rect x="6" y="40" width="52" height="7" rx="3.5" fill="#f0b323"/></g></svg>`,
+  cake:`<svg viewBox="0 0 64 64"><rect x="12" y="34" width="40" height="20" rx="4" fill="#f472b6"/><path d="M12 40 q5 5 10 0 t10 0 t10 0 t10 0 v-2 H12z" fill="#fde2f0"/>
+    <rect x="16" y="24" width="32" height="12" rx="3" fill="#fbcfe8"/><path d="M16 29 q4 4 8 0 t8 0 t8 0 t8 0" stroke="#f472b6" stroke-width="2" fill="none"/>
+    <rect x="8" y="53" width="48" height="4" rx="2" fill="#c9ced6"/>
+    ${[22,32,42].map((x,i)=>`<rect x="${x-1.5}" y="13" width="3" height="11" rx="1" fill="${["#5ab0ff","#ffc83d","#2fd17a"][i]}"/><path class="flick" style="animation-delay:${i*.25}s;transform-origin:${x}px 12px" d="M${x} 4 C${x+3} 8 ${x+2.5} 12 ${x} 12 C${x-2.5} 12 ${x-3} 8 ${x} 4z" fill="#ffb020"/>`).join("")}</svg>`,
   star:`<svg viewBox="0 0 64 64"><path class="pop" style="transform-origin:32px 32px" d="M32 6 l7.6 15.6 17.2 2.4 -12.5 12 3 17.1L32 45l-15.3 8.1 3-17.1-12.5-12 17.2-2.4z" fill="#ffc83d"/></svg>`,
 };
 const HMAP = { "Christmas Day":["tree"], "Christmas Eve":["santa"], "New Year's Eve":["champagne"], "New Year's Day":["burst","#ffc83d,#ffe08a,#ffffff"],
   "Independence Day":["burst","#e23b3b,#ffffff,#3b6fe2"], "Memorial Day":["flag"], "Veterans Day":["flag"], "Juneteenth":["star"],
-  "Labor Day":["hardhat"], "Thanksgiving":["turkey"], "Day After Thanksgiving":["bag"], "MLK Day":["star"], "Presidents Day":["star"] };
+  "Labor Day":["hardhat"], "Birthday":["cake"], "Thanksgiving":["turkey"], "Day After Thanksgiving":["bag"], "MLK Day":["star"], "Presidents Day":["star"] };
 function holIcon(name, cls=""){
   const base = String(name).split(" · ")[0].replace(" (observed)","");
   const m = HMAP[base] || ["star"]; const cols = (m[1]||"#ffc83d,#ffe08a,#ffffff").split(",");
   return `<span class="hicon ${cls}" style="--c0:${cols[0]};--c1:${cols[1]};--c2:${cols[2]}">${HICON[m[0]]}</span>`;
 }
+/* ---------- birthdays (from the Birthdays tab) ---------- */
+let BDAYS = [];
+function parseMD(v){ v=String(v||"").trim(); if(!v) return null;
+  let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return {m:+m[2]-1,d:+m[3]};
+  m=v.match(/^(\d{1,2})[\/\-.](\d{1,2})/); if(m) return {m:+m[1]-1,d:+m[2]};
+  m=v.match(/^([A-Za-z]{3,})\.?\s+(\d{1,2})/); if(m){ const i=MON.findIndex(x=>m[1].toLowerCase().startsWith(x.toLowerCase())); if(i>=0) return {m:i,d:+m[2]}; }
+  return null; }
+function bdaysToList(rows){
+  if(!rows.length) return []; const head=rows[0].map(h=>h.trim().toLowerCase());
+  let ni=head.findIndex(h=>h.includes("name")), bi=head.findIndex(h=>h.includes("birth")||h.includes("date"));
+  if(ni<0) ni=0; if(bi<0) bi=1;
+  return rows.slice(1).map(r=>({name:(r[ni]||"").trim(), md:parseMD(r[bi])})).filter(x=>x.name&&x.md);
+}
+async function loadBirthdays(){
+  if(!CONFIG.BIRTHDAYS_CSV_URL) return;
+  try{ const r=await fetch(CONFIG.BIRTHDAYS_CSV_URL+(CONFIG.BIRTHDAYS_CSV_URL.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"});
+    if(!r.ok) throw 0; const t=await r.text(); BDAYS=bdaysToList(parseCSV(t)); try{localStorage.setItem("bb-bdays",t);}catch(e){} }
+  catch(e){ if(!BDAYS.length){ try{ const c=localStorage.getItem("bb-bdays"); if(c) BDAYS=bdaysToList(parseCSV(c)); }catch(_){} } }
+}
+function birthdays(d){
+  const leap = new Date(d.getFullYear(),1,29).getMonth()===1;
+  return BDAYS.filter(b => (b.md.m===d.getMonth() && b.md.d===d.getDate()) || (!leap && b.md.m===1 && b.md.d===29 && d.getMonth()===1 && d.getDate()===28))
+              .map(b=>b.name.split(/\s+/)[0]);
+}
+const joinNames = a => a.length<=1 ? a.join("") : a.slice(0,-1).join(", ")+" & "+a[a.length-1];
+const bdayTitle = a => a.length===1 ? `${a[0]}'s Birthday` : `${joinNames(a)}'s Birthdays`;
+const bdayBlock = (a) => a.length ? `<div class="hol bday">${holIcon("Birthday")}<div class="ht"><b>${esc(bdayTitle(a))}</b><span>Happy birthday!</span></div></div>` : "";
+
 const holBlock = (h, cls="") => h ? `<div class="hol ${h.closed?"closed":""} ${cls}">${holIcon(h.name)}<div class="ht"><b>${esc(h.name)}</b><span>${h.closed?"Closed · no builds":esc(CONFIG.HOLIDAYS.note)}</span></div></div>` : "";
 
 function rel(d, today){ const n = Math.round((d-today)/DAY);
@@ -536,8 +582,10 @@ function slideToday(today){
   const li = (j, sub) => `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">${sub}</div></div></div>`;
   const list = (arr, fn, empty) => !arr.length ? `<div class="li"><div class="k"><div class="b">${empty}</div></div></div>`
     : arr.map(fn).join("");
+  const bt = birthdays(today);
+  const banner = bt.length ? `<div class="bdaybanner">${holIcon("Birthday")}<div><b>Happy Birthday, ${esc(joinNames(bt))}!</b><span>From everyone at Roof Masters</span></div>${holIcon("Birthday")}</div>` : "";
   return { key:"today", title:`Today <span>· ${DOWL[today.getDay()]} ${MON[today.getMonth()]} ${today.getDate()}</span>`, eyebrow:"Build Board",
-    html:`<div class="todaylayout"><div style="min-height:0">${main}</div><div class="side">
+    html:`<div class="todaylayout"><div style="min-height:0;display:flex;flex-direction:column">${banner}<div style="flex:1;min-height:0">${main}</div></div><div class="side">
       <div class="panel pdel" style="flex:${Math.max(2,dels.length)} 1 0"><h3>Deliveries today <em>${dels.length}</em></h3>${list(dels, j=>li(j,`${buildTxt(j,today)} · ${j.pms.map(short).join(" / ")}`), "No deliveries today")}</div>
       <div class="panel pnext" style="flex:${Math.max(2,next.length)} 1 0"><h3>${rel(nd,today)==="Tomorrow"?"Building tomorrow":"Next builds · "+DOW[nd.getDay()]+" "+md(nd)} <em>${next.length}</em></h3>${list(next, j=>li(j,`${esc(j.crew||"Crew TBD")} · ${j.pms.map(short).join(" / ")}`), "Nothing scheduled")}</div>
     </div></div>` };
@@ -559,7 +607,7 @@ function slideWeek(weekStart, today, label){
     const js = inWeek.filter(j=>sameDay(j.build,d)); const isT = sameDay(d,today); const h = holiday(d);
     return `<div class="day ${isT?"today":""} ${d<today?"past":""} ${h&&h.closed&&!js.length?"holiday-off":""}">
       <div class="dayh"><div><span class="dn">${DOW[d.getDay()]}</span><span class="dd">${MON[d.getMonth()]} ${d.getDate()}</span></div><div class="cnt">${js.length||""}</div></div>
-      <div class="cards">${holBlock(h, h&&h.closed&&!js.length?"fill":"")}${js.map(j=>card(j,today)).join("")||(h?"":'<div class="none">—</div>')}</div></div>`;
+      <div class="cards">${bdayBlock(birthdays(d))}${holBlock(h, h&&h.closed&&!js.length?"fill":"")}${js.map(j=>card(j,today)).join("")||(h?"":'<div class="none">—</div>')}</div></div>`;
   }).join("");
   const we = days.length ? days[days.length-1] : addDays(weekStart,4);
   return { key: label, eyebrow: label, title:`Week of ${MON[weekStart.getMonth()]} ${weekStart.getDate()} <span>– ${MON[we.getMonth()]} ${we.getDate()}</span>`,
@@ -594,6 +642,7 @@ function slideNeeds(today){
       <div class="needlist" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${list.map(row).join("")}</div></div></div>` };
 }
 
+const k0 = (d,today) => sameDay(d,today) ? "Today" : `${DOW[d.getDay()]} ${md(d)}`;
 function slideHeads(today){
   const end = addDays(monday(today), 7*CONFIG.WEEKS_AHEAD);
   const unpaid = JOBS.filter(j=>!j.paid && j.build>=today && j.build<end).sort((a,b)=>a.build-b.build);
@@ -601,8 +650,8 @@ function slideHeads(today){
   const when = (d, soon) => `<div class="when ${soon?"soon":""}">${rel(d,today)}<small>${DOW[d.getDay()]} ${md(d)}</small></div>`;
   const li = (j, sub, d) => `<div class="li">${paid(j)}<div class="k"><div class="a">${esc(j.job)}</div><div class="b">${sub}</div></div>${when(d, d<=addDays(today,2))}</div>`;
   const maxRows = 8;
-  const upcoming = []; for (let k=0;k<21;k++){ const d=addDays(today,k), h=holiday(d); if (h) upcoming.push({d,h}); }
-  const strip = upcoming.length ? `<div class="holstrip"><span class="lbl">Upcoming holidays</span>${upcoming.map(({d,h})=>`<span class="hchip ${h.closed?"closed":""}">${holIcon(h.name,"sm")}<b>${esc(h.name)}</b> ${DOW[d.getDay()]} ${md(d)}${h.closed?" · closed":""}</span>`).join("")}</div>` : "";
+  const upcoming = []; for (let k=0;k<21;k++){ const d=addDays(today,k), h=holiday(d), b=birthdays(d); if (h) upcoming.push({d,h}); if (b.length) upcoming.push({d,h:{name:bdayTitle(b),closed:false,bday:true}}); }
+  const strip = upcoming.length ? `<div class="holstrip"><span class="lbl">Coming up</span>${upcoming.map(({d,h})=>`<span class="hchip ${h.closed?"closed":""} ${h.bday?"bday":""}">${holIcon(h.bday?"Birthday":h.name,"sm")}<b>${esc(h.name)}</b> ${k0(d,today)}${h.closed?" · closed":""}</span>`).join("")}</div>` : "";
   return { key:"heads", eyebrow:"Heads Up", title:`Needs attention`,
     html:`${strip}<div class="two" style="${strip?"height:calc(100% - 78px)":""}">
       <div class="panel"><h3>Money not collected <em>${unpaid.length}</em></h3>${unpaid.length?unpaid.slice(0,maxRows).map(j=>li(j,`#${esc(j.num)} · ${j.pms.map(short).join(" / ")}`,j.build)).join("")+(unpaid.length>maxRows?`<div class="li"><div class="k"><div class="b">+ ${unpaid.length-maxRows} more</div></div></div>`:""):`<div class="allclear">All collected<small>Every upcoming build is paid</small></div>`}</div>
@@ -621,7 +670,7 @@ function slideWeather(today){
     if (rain>=CONFIG.RAIN_PCT) flags.push(`<div class="flag">Rain ${rain}%</div>`);
     if (gust>=CONFIG.WIND_MPH) flags.push(`<div class="flag">Wind ${gust} mph</div>`);
     const n = JOBS.filter(j=>sameDay(j.build,dt)).length;
-    return `<div class="wxd ${sameDay(dt,today)?"today":""}"><div class="dn">${sameDay(dt,today)?"Today":DOW[dt.getDay()]}</div><div class="dd">${MON[dt.getMonth()]} ${dt.getDate()}</div>${holiday(dt)?`<div class="wxhol ${holiday(dt).closed?"closed":""}">${holIcon(holiday(dt).name,"sm")}${esc(holiday(dt).name)}</div>`:""}
+    return `<div class="wxd ${sameDay(dt,today)?"today":""}"><div class="dn">${sameDay(dt,today)?"Today":DOW[dt.getDay()]}</div><div class="dd">${MON[dt.getMonth()]} ${dt.getDate()}</div>${birthdays(dt).length?`<div class="wxhol bday">${holIcon("Birthday","sm")}${esc(bdayTitle(birthdays(dt)))}</div>`:""}${holiday(dt)?`<div class="wxhol ${holiday(dt).closed?"closed":""}">${holIcon(holiday(dt).name,"sm")}${esc(holiday(dt).name)}</div>`:""}
       <div class="ic">${wxIcon(WX.weather_code[i])}</div><div class="hi">${hi}°</div><div class="lo">Low ${lo}°</div>
       <div class="meta"><span>💧 ${rain}% rain</span><span>💨 gusts ${gust} mph</span></div>${flags.join("")}
       <div class="jobs"><b>${n}</b><span>build${n===1?"":"s"}</span></div></div>`;
@@ -714,9 +763,9 @@ setInterval(tick, 1000); tick();
 /* ---------- boot ---------- */
 let lastDay = startOfDay(new Date()).getTime();
 (async function boot(){
-  await Promise.all([load(), loadWeather()]); setStatus(); render(false);
-  let sig = JSON.stringify(ALL);
-  setInterval(async()=>{ await load(); setStatus(); const s = JSON.stringify(ALL); if (s!==sig){ sig=s; render(true); } }, CONFIG.REFRESH_SECONDS*1000);
+  await Promise.all([load(), loadWeather(), loadBirthdays()]); setStatus(); render(false);
+  let sig = JSON.stringify([ALL,BDAYS]);
+  setInterval(async()=>{ await Promise.all([load(), loadBirthdays()]); setStatus(); const s = JSON.stringify([ALL,BDAYS]); if (s!==sig){ sig=s; render(true); } }, CONFIG.REFRESH_SECONDS*1000);
   setInterval(async()=>{ await loadWeather(); }, 30*60*1000);
   setInterval(()=>{ const d = startOfDay(new Date()).getTime(); if (d!==lastDay){ lastDay=d; render(false); } }, 60*1000);
   setTimeout(()=>location.reload(), 6*3600*1000); // full refresh every 6h keeps the TV healthy

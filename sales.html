@@ -304,7 +304,8 @@ function slideCompany(){
 }
 
 function slideLeaders(){
-  const L=[...D.leaders].filter(x=>!isNaN(x.val) && x.val>0).sort((a,b)=>b.val-a.val);   // $0 = not on the board if(!L.length) return null;
+  // people at $0 are left off the board
+  const L=[...D.leaders].filter(x=>!isNaN(x.val) && x.val>0).sort((a,b)=>b.val-a.val); if(!L.length) return null;
   const top=L[0].val||1; const u=D.leadersUpdated || new Date();
   const pod=(x,cls,n)=> x?`<div class="pod ${cls}"><div class="medal">${n}</div><div class="who">${esc(x.name)}</div><div class="amt">${esc(x.label)}</div><div class="block">${n}</div></div>`:`<div></div>`;
   const restN=Math.max(0,L.length-3), dens = restN<=12 ? "" : restN<=17 ? "dense" : "dense two";

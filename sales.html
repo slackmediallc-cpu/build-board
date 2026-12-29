@@ -171,7 +171,7 @@ const CONFIG = {
   REFRESH_SECONDS: 120,
   GOAL_YEAR: 2027,
   // Seconds each slide stays up. 0 turns a slide off.
-  SLIDES: { goals: 25, company: 20, leaders: 20, pmotm: 20 },
+  SLIDES: { leaders: 30, goals: 25, company: 10, pmotm: 10 },   // shown in this order
   CELEBRATE: true,   // confetti when the company or a PM is over goal
 };
 /* ===================================================================== */
@@ -351,7 +351,7 @@ function step(){ cx.clearRect(0,0,1920,1080); parts=parts.filter(p=>p.life-->0 &
 let order=[],cur=-1,timer=null;
 function build(){ const S=CONFIG.SLIDES, L=[];
   const add=(fn,secs)=>{ if(!secs) return; const s=fn(); if(s) L.push({...s,secs}); };
-  add(slideGoals,S.goals); add(slideCompany,S.company); add(slideLeaders,S.leaders); add(slidePom,S.pmotm);
+  add(slideLeaders,S.leaders); add(slideGoals,S.goals); add(slideCompany,S.company); add(slidePom,S.pmotm);
   if(!L.length) L.push({key:"none",label:"Sales Board",eyebrow:"Sales Board",title:"Sales Board",secs:30,html:`<div class="empty">Nothing to show yet. Fill in the Google Sheet.</div>`});
   return L; }
 function render(keep){ const prev=order[cur]?.key; order=build();
